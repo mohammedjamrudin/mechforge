@@ -12,7 +12,11 @@ const state = {
   lbSubtab: 'Overall',
   compareIds: new Set(),
   lastProject: null,
+  slideIdx: 0,
+  showCode: false,
   placeholderIndex: 0,
+  aiProvider: sessionStorage.getItem('mf_ai_provider') || '',
+  aiApiKey: sessionStorage.getItem('mf_ai_key') || '',
 };
 
 const el = (id) => document.getElementById(id);
@@ -21,20 +25,38 @@ function clearNode(node) {
   while (node.firstChild) node.removeChild(node.firstChild);
 }
 
+let toastTimer = null;
+function showToast(msg) {
+  const t = el('toast');
+  t.textContent = msg;
+  t.classList.remove('hidden');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.add('hidden'), 2600);
+}
+
 async function api(url, options = {}) {
-  const res = await fetch(url, {
-    headers: { 'Content-Type': 'application/json', ...(options.headers || {}) },
-    ...options,
-  });
+  const headers = { 'Content-Type': 'application/json', ...(options.headers || {}) };
+  if (state.aiProvider && state.aiApiKey && (url === '/api/forge' || url.endsWith('/refine'))) {
+    headers['x-ai-provider'] = state.aiProvider;
+    headers['x-ai-api-key'] = state.aiApiKey;
+  }
+  const res = await fetch(url, { ...options, headers });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.error || 'Request failed');
   return data;
+}
+
+function closeAllPopovers() {
+  el('attachPopover').classList.add('hidden');
+  el('modeSelectPopover').classList.add('hidden');
+  el('langPopover').classList.add('hidden');
 }
 
 function showView(viewId) {
   for (const id of ['viewHome', 'viewLeaderboard', 'viewModels', 'viewLibrary', 'viewInfo']) {
     el(id).classList.toggle('hidden', id !== viewId);
   }
+  closeAllPopovers();
 }
 
 function updateSubmitState() {
@@ -70,6 +92,7 @@ function renderActiveChips() {
     chip.textContent = `${att.type}: ${att.name}`;
     const btn = document.createElement('button');
     btn.type = 'button';
+    btn.setAttribute('aria-label', `Remove ${att.name}`);
     btn.textContent = '×';
     btn.addEventListener('click', () => {
       state.attachments.splice(idx, 1);
@@ -143,13 +166,13 @@ function renderAttachMenu() {
   libBtn.textContent = 'Add from Library';
   libBtn.addEventListener('click', () => {
     pop.classList.add('hidden');
-    openLibrary();
+    openLibrary(false);
   });
   pop.appendChild(libBtn);
 }
 
-function selectMode(modeId) {
-  state.selectedMode = state.selectedMode === modeId ? null : modeId;
+function selectMode(modeId, forceSelect = false) {
+  state.selectedMode = !forceSelect && state.selectedMode === modeId ? null : modeId;
   state.selectedOption = null;
   document.querySelectorAll('.mode-pill').forEach((btn) => {
     btn.setAttribute('aria-pressed', String(btn.dataset.mode === state.selectedMode));
@@ -186,17 +209,113 @@ function renderModes() {
   });
 }
 
+function getArtifactRawText(art) {
+  if (art.content) return art.content;
+  if (art.rows) return art.rows.map((r) => r.join(',')).join('\n');
+  if (art.script) return art.script;
+  return JSON.stringify(art, null, 2);
+}
+
+function renderSlideStage(body, art) {
+  clearNode(body);
+  const s = art.slides[state.slideIdx] || art.slides[0];
+  const stage = document.createElement('div');
+  stage.className = 'slide-stage';
+  const badge = document.createElement('span');
+  badge.className = 'result-badge';
+  badge.style.alignSelf = 'center';
+  badge.textContent = `Slide ${state.slideIdx + 1} of ${art.slides.length}`;
+  const h = document.createElement('h2');
+  h.textContent = s.title;
+  const p = document.createElement('p');
+  p.textContent = s.body;
+  const notes = document.createElement('small');
+  notes.className = 'muted';
+  notes.textContent = s.notes ? `Speaker note: ${s.notes}` : '';
+  stage.append(badge, h, p, notes);
+
+  const nav = document.createElement('div');
+  nav.className = 'result-actions';
+  nav.style.marginTop = '12px';
+  nav.style.justifyContent = 'center';
+  const prev = document.createElement('button');
+  prev.className = 'btn-outline small';
+  prev.textContent = '← Prev';
+  prev.disabled = state.slideIdx === 0;
+  prev.addEventListener('click', () => { state.slideIdx--; renderSlideStage(body, art); });
+  const next = document.createElement('button');
+  next.className = 'btn-primary small';
+  next.textContent = 'Next →';
+  next.disabled = state.slideIdx >= art.slides.length - 1;
+  next.addEventListener('click', () => { state.slideIdx++; renderSlideStage(body, art); });
+  nav.append(prev, next);
+  body.append(stage, nav);
+}
+
+function renderSpreadsheet(body, art) {
+  clearNode(body);
+  const table = document.createElement('table');
+  table.className = 'data-table';
+  art.rows.forEach((row, rIdx) => {
+    const tr = document.createElement('tr');
+    row.forEach((cell, cIdx) => {
+      const td = document.createElement(rIdx === 0 ? 'th' : 'td');
+      if (rIdx === 0) {
+        td.textContent = cell;
+      } else {
+        const inp = document.createElement('input');
+        inp.className = 'sheet-input';
+        inp.value = cell;
+        inp.addEventListener('input', () => { art.rows[rIdx][cIdx] = inp.value; updateSum(); });
+        td.appendChild(inp);
+      }
+      tr.appendChild(td);
+    });
+    table.appendChild(tr);
+  });
+  const foot = document.createElement('div');
+  foot.className = 'result-actions';
+  foot.style.marginTop = '10px';
+  foot.style.justifyContent = 'space-between';
+  const sumEl = document.createElement('strong');
+  function updateSum() {
+    const total = art.rows.slice(1).reduce((acc, r) => acc + (Number(String(r[r.length - 1]).replace(/[^0-9.-]/g, '')) || 0), 0);
+    sumEl.textContent = `Total (last column): ${total.toLocaleString()}`;
+  }
+  updateSum();
+  const addRowBtn = document.createElement('button');
+  addRowBtn.className = 'btn-outline small';
+  addRowBtn.textContent = '+ Add Row';
+  addRowBtn.addEventListener('click', () => {
+    art.rows.push(art.rows[0].map((_, i) => (i === 0 ? 'New Item' : i === art.rows[0].length - 1 ? '0' : '—')));
+    renderSpreadsheet(body, art);
+  });
+  foot.append(sumEl, addRowBtn);
+  body.append(table, foot);
+}
+
 function renderProjectResult(project) {
   state.lastProject = project;
+  state.slideIdx = 0;
+  state.showCode = false;
   const panel = el('resultPanel');
   const body = el('resultBody');
+  const codeView = el('codeView');
   clearNode(body);
 
   el('resultBadge').textContent = project.option ? `${project.mode} · ${project.option}` : project.mode;
+  el('engineBadge').textContent = project.artifact.engine || 'MechForge Built-in Builder';
   el('resultTitle').textContent = project.title;
 
   const art = project.artifact;
-  if (art.kind === 'html') {
+  const isHtml = art.kind === 'html';
+  el('openTabBtn').classList.toggle('hidden', !isHtml);
+  el('toggleCodeBtn').classList.toggle('hidden', !art.content);
+  el('toggleCodeBtn').textContent = 'View Code';
+  codeView.classList.add('hidden');
+  codeView.textContent = getArtifactRawText(art);
+
+  if (isHtml) {
     const iframe = document.createElement('iframe');
     iframe.className = 'preview-frame';
     iframe.setAttribute('sandbox', 'allow-scripts');
@@ -210,31 +329,9 @@ function renderProjectResult(project) {
     img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(art.content)}`;
     body.appendChild(img);
   } else if (art.kind === 'spreadsheet') {
-    const table = document.createElement('table');
-    table.className = 'data-table';
-    art.rows.forEach((r, i) => {
-      const tr = document.createElement('tr');
-      r.forEach((cell) => {
-        const td = document.createElement(i === 0 ? 'th' : 'td');
-        td.textContent = cell;
-        tr.appendChild(td);
-      });
-      table.appendChild(tr);
-    });
-    body.appendChild(table);
+    renderSpreadsheet(body, art);
   } else if (art.kind === 'slides') {
-    art.slides.forEach((s, idx) => {
-      const card = document.createElement('div');
-      card.className = 'model-card';
-      card.style.marginBottom = '10px';
-      const h = document.createElement('h3');
-      h.textContent = `Slide ${idx + 1}: ${s.title}`;
-      const p = document.createElement('p');
-      p.className = 'muted';
-      p.textContent = s.body;
-      card.append(h, p);
-      body.appendChild(card);
-    });
+    renderSlideStage(body, art);
   } else if (art.kind === 'document') {
     art.doc.sections.forEach((sec) => {
       const h = document.createElement('h3');
@@ -243,24 +340,39 @@ function renderProjectResult(project) {
       p.textContent = sec.text;
       body.append(h, p);
     });
+    const printBtn = document.createElement('button');
+    printBtn.className = 'btn-primary small';
+    printBtn.textContent = 'Print / Save as PDF';
+    printBtn.addEventListener('click', () => window.print());
+    body.appendChild(printBtn);
   } else if (art.kind === 'speech') {
     const p = document.createElement('p');
+    p.className = 'muted';
     p.textContent = `Voice style: ${art.voiceStyle}`;
     const q = document.createElement('blockquote');
     q.textContent = art.script;
-    const speakBtn = document.createElement('button');
-    speakBtn.className = 'btn-primary small';
-    speakBtn.textContent = '▶ Play Speech';
-    speakBtn.addEventListener('click', () => {
+    const controls = document.createElement('div');
+    controls.className = 'result-actions';
+    const playBtn = document.createElement('button');
+    playBtn.className = 'btn-primary small';
+    playBtn.textContent = '▶ Play';
+    playBtn.addEventListener('click', () => {
       if ('speechSynthesis' in window) {
         window.speechSynthesis.cancel();
         window.speechSynthesis.speak(new SpeechSynthesisUtterance(art.script));
-      }
+        showToast('Playing speech...');
+      } else showToast('Speech synthesis not supported in this browser.');
     });
-    body.append(p, q, speakBtn);
+    const stopBtn = document.createElement('button');
+    stopBtn.className = 'btn-outline small';
+    stopBtn.textContent = '■ Stop';
+    stopBtn.addEventListener('click', () => window.speechSynthesis?.cancel());
+    controls.append(playBtn, stopBtn);
+    body.append(p, q, controls);
   }
 
   panel.classList.remove('hidden');
+  panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }
 
 async function submitPrompt() {
@@ -268,6 +380,7 @@ async function submitPrompt() {
   if (!prompt) return;
   const btn = el('submitPromptBtn');
   btn.disabled = true;
+  btn.textContent = '…';
   try {
     const payload = {
       mode: state.selectedMode || 'Website',
@@ -281,9 +394,11 @@ async function submitPrompt() {
       body: JSON.stringify(payload),
     });
     renderProjectResult(project);
+    showToast(`Built ${project.mode} successfully!`);
   } catch (err) {
-    alert(err.message);
+    showToast(err.message);
   } finally {
+    btn.textContent = '↑';
     updateSubmitState();
   }
 }
@@ -298,6 +413,16 @@ async function loadLeaderboards() {
   const { items } = await api(`/api/leaderboards?${params.toString()}`);
   const tbody = el('leaderboardBody');
   clearNode(tbody);
+  if (!items.length) {
+    const tr = document.createElement('tr');
+    const td = document.createElement('td');
+    td.colSpan = 6;
+    td.className = 'muted';
+    td.textContent = 'No benchmark entries for this exact filter yet.';
+    tr.appendChild(td);
+    tbody.appendChild(tr);
+    return;
+  }
   items.forEach((row) => {
     const tr = document.createElement('tr');
     [row.rank, row.model, row.provider, row.category, row.elo, row.winRate].forEach((val) => {
@@ -314,11 +439,22 @@ async function loadModels() {
   const params = new URLSearchParams({
     q: el('modelSearchInput').value.trim(),
     arena: el('modelArenaFilter').value,
+    provider: el('modelProviderFilter').value,
     license: el('modelLicenseFilter').value,
   });
   const { items } = await api(`/api/models?${params.toString()}`);
   const grid = el('modelsGrid');
   clearNode(grid);
+  el('toggleCompareBtn').textContent = `Compare Selected (${state.compareIds.size})`;
+  el('clearCompareBtn').classList.toggle('hidden', state.compareIds.size === 0);
+
+  if (!items.length) {
+    const p = document.createElement('p');
+    p.className = 'muted';
+    p.textContent = 'No models match your filters.';
+    grid.appendChild(p);
+    return;
+  }
   items.forEach((m) => {
     const card = document.createElement('div');
     card.className = 'model-card';
@@ -329,31 +465,50 @@ async function loadModels() {
     meta.textContent = `${m.provider} · ${m.arena} · ${m.license} · Elo ${m.elo}`;
     const desc = document.createElement('p');
     desc.textContent = m.summary;
+    const row = document.createElement('div');
+    row.className = 'auth-card-actions';
     const cmpBtn = document.createElement('button');
-    cmpBtn.className = 'btn-outline small';
-    cmpBtn.textContent = state.compareIds.has(m.id) ? 'Selected for Compare' : 'Compare';
+    cmpBtn.className = state.compareIds.has(m.id) ? 'btn-primary small' : 'btn-outline small';
+    cmpBtn.textContent = state.compareIds.has(m.id) ? 'Selected' : 'Compare';
     cmpBtn.addEventListener('click', () => {
       if (state.compareIds.has(m.id)) state.compareIds.delete(m.id);
       else if (state.compareIds.size < 3) state.compareIds.add(m.id);
-      el('toggleCompareBtn').textContent = `Compare Selected (${state.compareIds.size})`;
+      else showToast('You can compare up to 3 models at once.');
       loadModels();
     });
-    card.append(h, meta, desc, cmpBtn);
+    const useBtn = document.createElement('button');
+    useBtn.className = 'btn-outline small';
+    useBtn.textContent = 'Use in Studio';
+    useBtn.addEventListener('click', () => {
+      showView('viewHome');
+      el('promptInput').focus();
+      showToast(`Ready to forge using ${m.name} profile.`);
+    });
+    row.append(cmpBtn, useBtn);
+    card.append(h, meta, desc, row);
     grid.appendChild(card);
   });
 }
 
-async function openLibrary() {
+async function openLibrary(focusSearch = false) {
   showView('viewLibrary');
+  if (focusSearch) el('librarySearchInput').focus();
   const q = el('librarySearchInput').value.trim();
   const { items } = await api(`/api/projects?q=${encodeURIComponent(q)}`);
   const grid = el('libraryGrid');
   clearNode(grid);
   if (!items.length) {
+    const box = document.createElement('div');
+    box.className = 'model-card';
     const p = document.createElement('p');
     p.className = 'muted';
     p.textContent = 'No projects yet. Create something on the home screen!';
-    grid.appendChild(p);
+    const go = document.createElement('button');
+    go.className = 'btn-primary small';
+    go.textContent = 'Create First Project';
+    go.addEventListener('click', () => { showView('viewHome'); el('promptInput').focus(); });
+    box.append(p, go);
+    grid.appendChild(box);
     return;
   }
   items.forEach((item) => {
@@ -365,7 +520,7 @@ async function openLibrary() {
     meta.className = 'muted';
     meta.textContent = `${item.mode}${item.option ? ' · ' + item.option : ''}`;
     const row = document.createElement('div');
-    row.className = 'auth-card-actions';
+    row.className = 'result-actions';
     const openBtn = document.createElement('button');
     openBtn.className = 'btn-primary small';
     openBtn.textContent = 'Open';
@@ -374,14 +529,24 @@ async function openLibrary() {
       showView('viewHome');
       renderProjectResult(project);
     });
+    const attBtn = document.createElement('button');
+    attBtn.className = 'btn-outline small';
+    attBtn.textContent = 'Attach';
+    attBtn.addEventListener('click', () => {
+      state.attachments.push({ type: 'Code', name: item.title.slice(0, 30), size: 120 });
+      showView('viewHome');
+      renderActiveChips();
+      showToast('Attached project reference to prompt.');
+    });
     const delBtn = document.createElement('button');
     delBtn.className = 'btn-outline small';
     delBtn.textContent = 'Delete';
     delBtn.addEventListener('click', async () => {
       await api(`/api/projects/${encodeURIComponent(item.id)}`, { method: 'DELETE' });
-      openLibrary();
+      showToast('Project deleted.');
+      openLibrary(false);
     });
-    row.append(openBtn, delBtn);
+    row.append(openBtn, attBtn, delBtn);
     card.append(h, meta, row);
     grid.appendChild(card);
   });
@@ -393,20 +558,42 @@ function showInfo(section) {
   clearNode(card);
   const copy = {
     blog: { title: 'MechForge Blog', body: 'Updates on multi-model benchmarks, clean-room app synthesis, and sandboxed previews.' },
-    methodology: { title: 'Methodology', body: 'MechForge evaluates models via blind side-by-side human preference voting and Elo scoring.' },
-    careers: { title: 'Join Us', body: 'We are building human-centric AI creation tools. Reach out to collaborate on open benchmarks.' },
+    methodology: { title: 'Methodology', body: 'MechForge evaluates models via blind side-by-side human preference voting and Elo scoring. All generated HTML previews run in isolated sandboxes with strict CSP.' },
+    careers: { title: 'Join Us', body: 'We are building human-centric AI creation tools. Drop your email below to get in touch.' },
   }[section] || { title: 'MechForge', body: 'Create with AI, Compare Models.' };
   const h = document.createElement('h1');
   h.textContent = copy.title;
   const p = document.createElement('p');
   p.textContent = copy.body;
   card.append(h, p);
+  if (section === 'careers') {
+    const f = document.createElement('form');
+    f.className = 'auth-form';
+    const inp = document.createElement('input');
+    inp.type = 'email';
+    inp.required = true;
+    inp.placeholder = 'your@email.com';
+    const b = document.createElement('button');
+    b.type = 'submit';
+    b.className = 'btn-primary small';
+    b.textContent = 'Send Interest';
+    f.append(inp, b);
+    f.addEventListener('submit', (e) => { e.preventDefault(); showToast('Thanks! Interest recorded locally.'); f.reset(); });
+    card.appendChild(f);
+  }
+  const back = document.createElement('button');
+  back.className = 'btn-outline small';
+  back.style.marginTop = '16px';
+  back.textContent = '← Back to Studio';
+  back.addEventListener('click', () => showView('viewHome'));
+  card.appendChild(back);
 }
 
 function renderAuthUI() {
   const signedIn = Boolean(state.user);
   el('topSignInBtn').classList.toggle('hidden', signedIn);
   el('userPill').classList.toggle('hidden', !signedIn);
+  el('sidebarAuthCard').classList.toggle('hidden', signedIn);
   if (signedIn) el('userEmailLabel').textContent = state.user.email;
 }
 
@@ -426,8 +613,15 @@ function applyLanguage(code) {
     const key = node.dataset.i18n;
     if (dict[key]) node.textContent = dict[key];
   });
+  document.documentElement.dir = code === 'ar' || code === 'ur' ? 'rtl' : 'ltr';
   const langObj = state.config.languages.find((l) => l.code === code);
   el('langToggle').textContent = `${langObj ? langObj.short : 'EN'} ▾`;
+}
+
+function updateAiBtnLabel() {
+  el('aiSettingsBtn').textContent = state.aiProvider && state.aiApiKey
+    ? `⚙ AI: ${state.aiProvider}`
+    : '⚙ AI Engine';
 }
 
 async function init() {
@@ -438,6 +632,11 @@ async function init() {
   renderModes();
   renderAttachMenu();
   renderPlaceholders();
+  updateAiBtnLabel();
+
+  if (localStorage.getItem('mf_sidebar_open') === '1') {
+    el('sidebar').classList.remove('collapsed');
+  }
 
   const langPop = el('langPopover');
   state.config.languages.forEach((l) => {
@@ -448,51 +647,124 @@ async function init() {
     b.addEventListener('click', () => {
       applyLanguage(l.code);
       langPop.classList.add('hidden');
+      showToast(`Language: ${l.label}`);
     });
     langPop.appendChild(b);
   });
 
-  setInterval(() => {
-    state.placeholderIndex += 1;
-    renderPlaceholders();
-  }, 3500);
+  setInterval(() => { state.placeholderIndex += 1; renderPlaceholders(); }, 3500);
 
-  el('sidebarToggle').addEventListener('click', () => el('sidebar').classList.toggle('collapsed'));
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest('.attach-wrap')) el('attachPopover').classList.add('hidden');
+    if (!e.target.closest('.mode-dropdown-wrap')) el('modeSelectPopover').classList.add('hidden');
+    if (!e.target.closest('.lang-wrap')) el('langPopover').classList.add('hidden');
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      closeAllPopovers();
+      el('authModal').classList.add('hidden');
+      el('aiModal').classList.add('hidden');
+    }
+  });
+
+  el('sidebarToggle').addEventListener('click', () => {
+    el('sidebar').classList.toggle('collapsed');
+    localStorage.setItem('mf_sidebar_open', el('sidebar').classList.contains('collapsed') ? '0' : '1');
+  });
+
   el('promptInput').addEventListener('input', updateSubmitState);
+  el('promptInput').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      if (el('promptInput').value.trim()) submitPrompt();
+    }
+  });
   el('submitPromptBtn').addEventListener('click', submitPrompt);
+
+  document.querySelectorAll('.starter-chip').forEach((chip) => {
+    chip.addEventListener('click', () => {
+      selectMode(chip.dataset.mode, true);
+      el('promptInput').value = chip.dataset.prompt;
+      updateSubmitState();
+      submitPrompt();
+    });
+  });
+
   el('newPromptFromResultBtn').addEventListener('click', () => {
     el('resultPanel').classList.add('hidden');
     el('promptInput').value = '';
+    el('promptInput').focus();
     updateSubmitState();
+  });
+
+  el('toggleCodeBtn').addEventListener('click', () => {
+    state.showCode = !state.showCode;
+    el('codeView').classList.toggle('hidden', !state.showCode);
+    el('toggleCodeBtn').textContent = state.showCode ? 'Hide Code' : 'View Code';
+  });
+
+  el('copyCodeBtn').addEventListener('click', async () => {
+    if (!state.lastProject) return;
+    try {
+      await navigator.clipboard.writeText(getArtifactRawText(state.lastProject.artifact));
+      showToast('Copied to clipboard!');
+    } catch {
+      showToast('Copy blocked by browser permissions.');
+    }
+  });
+
+  el('openTabBtn').addEventListener('click', () => {
+    if (!state.lastProject) return;
+    window.open(`/api/projects/${encodeURIComponent(state.lastProject.id)}/preview`, '_blank', 'noopener,noreferrer');
   });
 
   el('downloadResultBtn').addEventListener('click', () => {
     if (!state.lastProject) return;
     const art = state.lastProject.artifact;
-    const text =
-      art.content ||
-      (art.rows ? art.rows.map((r) => r.join(',')).join('\n') : JSON.stringify(art, null, 2));
-    const blob = new Blob([text], { type: art.mime || 'text/plain' });
+    const blob = new Blob([getArtifactRawText(art)], { type: art.mime || 'text/plain' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
     a.download = art.filename || 'mechforge-output.txt';
     a.click();
     URL.revokeObjectURL(a.href);
+    showToast(`Downloaded ${art.filename}`);
   });
 
-  el('attachBtn').addEventListener('click', () => el('attachPopover').classList.toggle('hidden'));
-  el('modeSelectBtn').addEventListener('click', () => el('modeSelectPopover').classList.toggle('hidden'));
-  el('langToggle').addEventListener('click', () => el('langPopover').classList.toggle('hidden'));
+  el('refineForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!state.lastProject) return;
+    const refinement = el('refineInput').value.trim();
+    if (!refinement) return;
+    el('refineBtn').disabled = true;
+    try {
+      const { project } = await api(`/api/projects/${encodeURIComponent(state.lastProject.id)}/refine`, {
+        method: 'POST',
+        body: JSON.stringify({ refinement }),
+      });
+      el('refineInput').value = '';
+      renderProjectResult(project);
+      showToast('Rebuilt with your changes!');
+    } catch (err) {
+      showToast(err.message);
+    } finally {
+      el('refineBtn').disabled = false;
+    }
+  });
+
+  el('attachBtn').addEventListener('click', (e) => { e.stopPropagation(); el('attachPopover').classList.toggle('hidden'); });
+  el('modeSelectBtn').addEventListener('click', (e) => { e.stopPropagation(); el('modeSelectPopover').classList.toggle('hidden'); });
+  el('langToggle').addEventListener('click', (e) => { e.stopPropagation(); el('langPopover').classList.toggle('hidden'); });
 
   el('hiddenFileInput').addEventListener('change', (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
     if (file.size > 512 * 1024) {
-      alert('File must be 512 KB or smaller.');
+      showToast('File must be 512 KB or smaller.');
       return;
     }
     state.attachments.push({ type: state.pendingAttachType, name: file.name, size: file.size });
     renderActiveChips();
+    showToast(`Attached ${file.name}`);
     e.target.value = '';
   });
 
@@ -507,10 +779,17 @@ async function init() {
     });
   });
 
-  el('btnNewProject').addEventListener('click', () => { showView('viewHome'); el('resultPanel').classList.add('hidden'); });
-  el('btnSearchNav').addEventListener('click', openLibrary);
-  el('btnLibraryNav').addEventListener('click', openLibrary);
-  el('librarySearchInput').addEventListener('input', openLibrary);
+  el('btnNewProject').addEventListener('click', () => {
+    showView('viewHome');
+    el('resultPanel').classList.add('hidden');
+    el('promptInput').value = '';
+    state.attachments = [];
+    selectMode(null);
+    el('promptInput').focus();
+  });
+  el('btnSearchNav').addEventListener('click', () => openLibrary(true));
+  el('btnLibraryNav').addEventListener('click', () => openLibrary(false));
+  el('librarySearchInput').addEventListener('input', () => openLibrary(false));
 
   document.querySelectorAll('[data-lb-view]').forEach((b) => {
     b.addEventListener('click', () => {
@@ -540,10 +819,17 @@ async function init() {
 
   el('modelSearchInput').addEventListener('input', loadModels);
   el('modelArenaFilter').addEventListener('change', loadModels);
+  el('modelProviderFilter').addEventListener('change', loadModels);
   el('modelLicenseFilter').addEventListener('change', loadModels);
+  el('clearCompareBtn').addEventListener('click', () => {
+    state.compareIds.clear();
+    el('compareDrawer').classList.add('hidden');
+    loadModels();
+  });
   el('toggleCompareBtn').addEventListener('click', async () => {
     const drawer = el('compareDrawer');
     if (state.compareIds.size === 0) {
+      showToast('Select 1-3 models first using Compare.');
       drawer.classList.add('hidden');
       return;
     }
@@ -551,13 +837,19 @@ async function init() {
     const chosen = items.filter((m) => state.compareIds.has(m.id));
     clearNode(drawer);
     const title = document.createElement('strong');
-    title.textContent = 'Side-by-Side Comparison';
-    drawer.appendChild(title);
+    title.textContent = 'Side-by-Side Model Comparison';
+    const table = document.createElement('table');
+    table.className = 'data-table';
+    table.style.marginTop = '10px';
+    const head = document.createElement('tr');
+    ['Model', 'Provider', 'Arena', 'Elo', 'I/O', 'License'].forEach((k) => { const th = document.createElement('th'); th.textContent = k; head.appendChild(th); });
+    table.appendChild(head);
     chosen.forEach((m) => {
-      const line = document.createElement('div');
-      line.textContent = `${m.name} (${m.provider}) — Elo ${m.elo} · ${m.io} · ${m.license}`;
-      drawer.appendChild(line);
+      const tr = document.createElement('tr');
+      [m.name, m.provider, m.arena, m.elo, m.io, m.license].forEach((v) => { const td = document.createElement('td'); td.textContent = String(v); tr.appendChild(td); });
+      table.appendChild(tr);
     });
+    drawer.append(title, table);
     drawer.classList.remove('hidden');
   });
 
@@ -581,6 +873,7 @@ async function init() {
       state.user = user;
       renderAuthUI();
       el('authModal').classList.add('hidden');
+      showToast(`Signed in as ${user.email}`);
     } catch (err) {
       errEl.textContent = err.message;
       errEl.classList.remove('hidden');
@@ -591,11 +884,38 @@ async function init() {
     await api('/api/auth/logout', { method: 'POST' });
     state.user = null;
     renderAuthUI();
+    showToast('Signed out.');
+  });
+
+  el('aiSettingsBtn').addEventListener('click', () => {
+    el('aiProviderSelect').value = state.aiProvider;
+    el('aiKeyInput').value = state.aiApiKey;
+    el('aiModal').classList.remove('hidden');
+  });
+  el('closeAiModal').addEventListener('click', () => el('aiModal').classList.add('hidden'));
+  el('clearAiBtn').addEventListener('click', () => {
+    state.aiProvider = '';
+    state.aiApiKey = '';
+    sessionStorage.removeItem('mf_ai_provider');
+    sessionStorage.removeItem('mf_ai_key');
+    updateAiBtnLabel();
+    el('aiModal').classList.add('hidden');
+    showToast('Switched to Built-in Smart Builder.');
+  });
+  el('aiForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    state.aiProvider = el('aiProviderSelect').value;
+    state.aiApiKey = el('aiKeyInput').value.trim();
+    sessionStorage.setItem('mf_ai_provider', state.aiProvider);
+    sessionStorage.setItem('mf_ai_key', state.aiApiKey);
+    updateAiBtnLabel();
+    el('aiModal').classList.add('hidden');
+    showToast(state.aiProvider && state.aiApiKey ? `AI Engine set to ${state.aiProvider}` : 'Using Built-in Smart Builder');
   });
 
   el('btnCookieSettings').addEventListener('click', () => el('cookieDialog').classList.remove('hidden'));
-  el('cookieAccept').addEventListener('click', () => el('cookieDialog').classList.add('hidden'));
-  el('cookieDecline').addEventListener('click', () => el('cookieDialog').classList.add('hidden'));
+  el('cookieAccept').addEventListener('click', () => { localStorage.setItem('mf_cookies', 'accepted'); el('cookieDialog').classList.add('hidden'); showToast('Cookie preferences saved.'); });
+  el('cookieDecline').addEventListener('click', () => { localStorage.setItem('mf_cookies', 'declined'); el('cookieDialog').classList.add('hidden'); showToast('Optional cookies declined.'); });
   el('cookieClose').addEventListener('click', () => el('cookieDialog').classList.add('hidden'));
 }
 
