@@ -243,7 +243,7 @@ async function tryExternalAiBuild({ mode, prompt, option, apiKey, provider }) {
       const json = await res.json();
       text = json.choices?.[0]?.message?.content || '';
     } else if (provider === 'gemini') {
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
       const res = await fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
