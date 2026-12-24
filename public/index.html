@@ -50,11 +50,11 @@
         </button>
         <button class="side-item" data-nav="blog" title="Blog">
           <span class="side-icon">✎</span>
-          <span class="side-label">Blog</span>
+          <span class="side-label" data-i18n="blog">Blog</span>
         </button>
         <button class="side-item" data-nav="methodology" title="Methodology">
           <span class="side-icon">◎</span>
-          <span class="side-label">Methodology</span>
+          <span class="side-label" data-i18n="methodology">Methodology</span>
         </button>
       </div>
 
@@ -88,11 +88,12 @@
         <nav class="topbar-nav" aria-label="Main navigation">
           <button class="nav-link" data-nav="leaderboard" data-i18n="leaderboards">Leaderboards</button>
           <button class="nav-link" data-nav="models" data-i18n="models">Models</button>
-          <button class="nav-link" data-nav="blog">Blog</button>
-          <button class="nav-link" data-nav="methodology">Methodology</button>
-          <button class="nav-link" data-nav="careers">Join Us</button>
+          <button class="nav-link" data-nav="blog" data-i18n="blog">Blog</button>
+          <button class="nav-link" data-nav="methodology" data-i18n="methodology">Methodology</button>
+          <button class="nav-link" data-nav="careers" data-i18n="joinUs">Join Us</button>
         </nav>
         <div class="topbar-right">
+          <button class="btn-outline small" id="aiSettingsBtn" title="Configure optional AI API key">⚙ AI Engine</button>
           <div class="lang-wrap">
             <button class="lang-btn" id="langToggle" aria-haspopup="true" aria-expanded="false">EN ▾</button>
             <div class="popover lang-popover hidden" id="langPopover" role="menu"></div>
@@ -109,7 +110,7 @@
       <main class="view-section" id="viewHome">
         <div class="hero-container">
           <div class="hero-brand-pill">
-            <span class="brand-mark pulse">&lt;&gt;</span>
+            <span class="brand-mark">&lt;&gt;</span>
             <span>MechForge</span>
           </div>
           <h1 class="hero-title" id="heroTitle" data-i18n="hero">What are you creating today?</h1>
@@ -155,7 +156,7 @@
                 </div>
               </div>
 
-              <button class="submit-btn" id="submitPromptBtn" disabled aria-label="Submit prompt" title="Submit prompt">
+              <button class="submit-btn" id="submitPromptBtn" disabled aria-label="Submit prompt" title="Submit prompt (Enter)">
                 ↑
               </button>
             </div>
@@ -164,19 +165,39 @@
           <!-- 12 Creation Mode Pills -->
           <div class="modes-grid" id="modesGrid" role="group" aria-label="Creation modes"></div>
 
-          <!-- Output Preview Studio (shown after forging) -->
+          <!-- Quick starter examples -->
+          <div class="starter-row" id="starterRow">
+            <button type="button" class="starter-chip" data-mode="Website" data-prompt="Build a working calculator with history and dark mode">Calculator App</button>
+            <button type="button" class="starter-chip" data-mode="Website" data-prompt="Build a finance dashboard to track income and expenses">Finance Dashboard</button>
+            <button type="button" class="starter-chip" data-mode="Website" data-prompt="Build a daily todo task manager">Task Manager</button>
+            <button type="button" class="starter-chip" data-mode="Game" data-prompt="Build a classic Snake game">Snake Game</button>
+            <button type="button" class="starter-chip" data-mode="Game" data-prompt="Build a Tic Tac Toe game">Tic-Tac-Toe</button>
+          </div>
+
+          <!-- Output Preview Studio -->
           <section class="result-panel hidden" id="resultPanel" aria-live="polite">
             <div class="result-header">
               <div>
-                <span class="result-badge" id="resultBadge"></span>
+                <div class="row-tight">
+                  <span class="result-badge" id="resultBadge"></span>
+                  <span class="engine-badge" id="engineBadge"></span>
+                </div>
                 <h2 class="result-title" id="resultTitle"></h2>
               </div>
               <div class="result-actions">
+                <button class="btn-outline small hidden" id="toggleCodeBtn">View Code</button>
+                <button class="btn-outline small" id="copyCodeBtn">Copy</button>
+                <button class="btn-outline small hidden" id="openTabBtn">Open Tab</button>
                 <button class="btn-outline small" id="downloadResultBtn">Download</button>
                 <button class="btn-primary small" id="newPromptFromResultBtn">New Prompt</button>
               </div>
             </div>
             <div class="result-body" id="resultBody"></div>
+            <pre class="code-view hidden" id="codeView"></pre>
+            <form class="refine-bar" id="refineForm">
+              <input id="refineInput" type="text" maxlength="1000" placeholder="Refine this build (e.g. switch to dark mode, add a feature, rename title)..." />
+              <button type="submit" class="btn-primary small" id="refineBtn">Rebuild</button>
+            </form>
           </section>
         </div>
 
@@ -216,6 +237,7 @@
           <button class="subtab-btn" data-lb-sub="Game Dev">Game Dev</button>
           <button class="subtab-btn" data-lb-sub="Mobile Dev">Mobile Dev</button>
           <button class="subtab-btn" data-lb-sub="3D Design">3D Design</button>
+          <button class="subtab-btn" data-lb-sub="Art & Animation">Art &amp; Animation</button>
         </div>
         <div class="table-card">
           <table class="data-table">
@@ -234,7 +256,10 @@
             <h1>Models Catalog</h1>
             <p class="muted">Explore and compare leading generative models across arenas.</p>
           </div>
-          <button class="btn-outline" id="toggleCompareBtn">Compare Selected (0)</button>
+          <div class="result-actions">
+            <button class="btn-outline small hidden" id="clearCompareBtn">Clear</button>
+            <button class="btn-primary small" id="toggleCompareBtn">Compare Selected (0)</button>
+          </div>
         </div>
         <div class="filter-bar">
           <input type="search" id="modelSearchInput" class="search-input" placeholder="Search models or providers..." />
@@ -244,6 +269,15 @@
             <option value="Image">Image</option>
             <option value="Video">Video</option>
             <option value="Audio">Audio</option>
+          </select>
+          <select id="modelProviderFilter" class="filter-select">
+            <option value="All">All Providers</option>
+            <option value="MechForge">MechForge</option>
+            <option value="Anthropic">Anthropic</option>
+            <option value="Google">Google</option>
+            <option value="OpenAI">OpenAI</option>
+            <option value="DeepSeek">DeepSeek</option>
+            <option value="ElevenLabs">ElevenLabs</option>
           </select>
           <select id="modelLicenseFilter" class="filter-select">
             <option value="All">All Licenses</option>
@@ -298,6 +332,29 @@
     </div>
   </div>
 
+  <!-- AI Engine Settings Modal -->
+  <div class="modal-backdrop hidden" id="aiModal" role="dialog" aria-modal="true" aria-labelledby="aiModalTitle">
+    <div class="modal-card">
+      <button class="modal-close" id="closeAiModal" aria-label="Close">×</button>
+      <h2 id="aiModalTitle">AI Build Engine</h2>
+      <p class="muted">MechForge always builds using its built-in Smart Builder with zero setup. Optionally connect your own API key (kept only in this browser tab's memory) for custom LLM generation.</p>
+      <form id="aiForm" class="auth-form">
+        <label class="field-label" for="aiProviderSelect">Provider</label>
+        <select id="aiProviderSelect" class="filter-select">
+          <option value="">Built-in Smart Builder (No key needed)</option>
+          <option value="gemini">Google Gemini (gemini-2.0-flash)</option>
+          <option value="openai">OpenAI (gpt-4o-mini)</option>
+        </select>
+        <label class="field-label" for="aiKeyInput">API Key (optional)</label>
+        <input id="aiKeyInput" type="password" placeholder="Paste key (never stored on server)" autocomplete="off" />
+        <div class="auth-card-actions">
+          <button type="submit" class="btn-primary full">Save Engine</button>
+          <button type="button" class="btn-outline" id="clearAiBtn">Reset</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- Cookie Settings Dialog -->
   <div class="cookie-banner hidden" id="cookieDialog" role="dialog" aria-label="Cookie settings">
     <p>Local storage &amp; session cookies keep your MechForge workspace working smoothly.</p>
@@ -307,6 +364,9 @@
       <button class="modal-close inline" id="cookieClose" aria-label="Close">×</button>
     </div>
   </div>
+
+  <!-- Non-blocking Toast -->
+  <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
 
   <script src="/app.js"></script>
 </body>
