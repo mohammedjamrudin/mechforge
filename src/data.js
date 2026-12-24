@@ -196,13 +196,19 @@ const LANGUAGES = [
 ];
 
 const TRANSLATIONS = {
-  en: { hero: 'What are you creating today?', signIn: 'Sign In', leaderboards: 'Leaderboards', models: 'Models', newProject: 'New project', search: 'Search', library: 'Library' },
-  es: { hero: '¿Qué estás creando hoy?', signIn: 'Iniciar sesión', leaderboards: 'Clasificaciones', models: 'Modelos', newProject: 'Nuevo proyecto', search: 'Buscar', library: 'Biblioteca' },
-  fr: { hero: 'Que créez-vous aujourd’hui ?', signIn: 'Se connecter', leaderboards: 'Classements', models: 'Modèles', newProject: 'Nouveau projet', search: 'Rechercher', library: 'Bibliothèque' },
-  de: { hero: 'Was erschaffst du heute?', signIn: 'Anmelden', leaderboards: 'Bestenlisten', models: 'Modelle', newProject: 'Neues Projekt', search: 'Suchen', library: 'Bibliothek' },
-  hi: { hero: 'आज आप क्या बना रहे हैं?', signIn: 'साइन इन', leaderboards: 'लीडरबोर्ड', models: 'मॉडल्स', newProject: 'नया प्रोजेक्ट', search: 'खोजें', library: 'लाइब्रेरी' },
-  zh: { hero: '你今天要创造什么？', signIn: '登录', leaderboards: '排行榜', models: '模型', newProject: '新项目', search: '搜索', library: '资源库' },
-  ar: { hero: 'ماذا تصنع اليوم؟', signIn: 'تسجيل الدخول', leaderboards: 'لوحة الصدارة', models: 'النماذج', newProject: 'مشروع جديد', search: 'بحث', library: 'المكتبة' },
+  en: { hero: 'What are you creating today?', signIn: 'Sign In', leaderboards: 'Leaderboards', models: 'Models', newProject: 'New project', search: 'Search', library: 'Library', blog: 'Blog', methodology: 'Methodology', joinUs: 'Join Us' },
+  ar: { hero: 'ماذا تصنع اليوم؟', signIn: 'تسجيل الدخول', leaderboards: 'لوحة الصدارة', models: 'النماذج', newProject: 'مشروع جديد', search: 'بحث', library: 'المكتبة', blog: 'المدونة', methodology: 'المنهجية', joinUs: 'انضم إلينا' },
+  bn: { hero: 'আজ আপনি কী তৈরি করছেন?', signIn: 'সাইন ইন', leaderboards: 'লিডারবোর্ড', models: 'মডেল', newProject: 'নতুন প্রজেক্ট', search: 'খুঁজুন', library: 'লাইব্রেরি', blog: 'ব্লগ', methodology: 'পদ্ধতি', joinUs: 'যোগ দিন' },
+  zh: { hero: '你今天要创造什么？', signIn: '登录', leaderboards: '排行榜', models: '模型', newProject: '新项目', search: '搜索', library: '资源库', blog: '博客', methodology: '方法论', joinUs: '加入我们' },
+  fr: { hero: 'Que créez-vous aujourd’hui ?', signIn: 'Se connecter', leaderboards: 'Classements', models: 'Modèles', newProject: 'Nouveau projet', search: 'Rechercher', library: 'Bibliothèque', blog: 'Blog', methodology: 'Méthodologie', joinUs: 'Rejoindre' },
+  de: { hero: 'Was erschaffst du heute?', signIn: 'Anmelden', leaderboards: 'Bestenlisten', models: 'Modelle', newProject: 'Neues Projekt', search: 'Suchen', library: 'Bibliothek', blog: 'Blog', methodology: 'Methodik', joinUs: 'Karriere' },
+  hi: { hero: 'आज आप क्या बना रहे हैं?', signIn: 'साइन इन', leaderboards: 'लीडरबोर्ड', models: 'मॉडल्स', newProject: 'नया प्रोजेक्ट', search: 'खोजें', library: 'लाइब्रेरी', blog: 'ब्लॉग', methodology: 'कार्यप्रणाली', joinUs: 'हमसे जुड़ें' },
+  it: { hero: 'Cosa stai creando oggi?', signIn: 'Accedi', leaderboards: 'Classifiche', models: 'Modelli', newProject: 'Nuovo progetto', search: 'Cerca', library: 'Libreria', blog: 'Blog', methodology: 'Metodologia', joinUs: 'Unisciti' },
+  pt: { hero: 'O que você está criando hoje?', signIn: 'Entrar', leaderboards: 'Rankings', models: 'Modelos', newProject: 'Novo projeto', search: 'Buscar', library: 'Biblioteca', blog: 'Blog', methodology: 'Metodologia', joinUs: 'Carreiras' },
+  ru: { hero: 'Что вы создаёте сегодня?', signIn: 'Войти', leaderboards: 'Рейтинги', models: 'Модели', newProject: 'Новый проект', search: 'Поиск', library: 'Библиотека', blog: 'Блог', methodology: 'Методология', joinUs: 'Вакансии' },
+  es: { hero: '¿Qué estás creando hoy?', signIn: 'Iniciar sesión', leaderboards: 'Clasificaciones', models: 'Modelos', newProject: 'Nuevo proyecto', search: 'Buscar', library: 'Biblioteca', blog: 'Blog', methodology: 'Metodología', joinUs: 'Únete' },
+  tr: { hero: 'Bugün ne oluşturuyorsun?', signIn: 'Giriş Yap', leaderboards: 'Sıralamalar', models: 'Modeller', newProject: 'Yeni proje', search: 'Ara', library: 'Kütüphane', blog: 'Blog', methodology: 'Yöntem', joinUs: 'Katıl' },
+  ur: { hero: 'آج آپ کیا بنا رہے ہیں؟', signIn: 'سائن ان', leaderboards: 'لیڈر بورڈ', models: 'ماڈلز', newProject: 'نیا پروجیکٹ', search: 'تلاش', library: 'لائبریری', blog: 'بلاگ', methodology: 'طریقہ کار', joinUs: 'شامل ہوں' },
 };
 
 const LEADERBOARD_DATA = [
@@ -212,12 +218,16 @@ const LEADERBOARD_DATA = [
   { rank: 4, model: 'GPT-5', provider: 'OpenAI', elo: 1349, winRate: '63.1%', category: 'Code', subtab: 'Game Dev', view: 'DesignArena', license: 'Proprietary' },
   { rank: 5, model: 'DeepSeek R2', provider: 'DeepSeek', elo: 1326, winRate: '59.8%', category: 'Code', subtab: 'Mobile Dev', view: 'Human Intelligence', license: 'Open Weights' },
   { rank: 6, model: 'Qwen 3 Coder', provider: 'Alibaba', elo: 1312, winRate: '57.6%', category: 'Code', subtab: '3D Design', view: 'DesignArena', license: 'Open Weights' },
-  { rank: 7, model: 'Claude Opus 4', provider: 'Anthropic', elo: 1342, winRate: '62.5%', category: 'Office', subtab: 'Overall', view: 'Human Intelligence', license: 'Proprietary' },
-  { rank: 8, model: 'GPT-4o Document Studio', provider: 'OpenAI', elo: 1318, winRate: '58.3%', category: 'Office', subtab: 'Overall', view: 'DesignArena', license: 'Proprietary' },
-  { rank: 9, model: 'Imagen 4 Ultra', provider: 'Google', elo: 1365, winRate: '66.1%', category: 'Image', subtab: 'Overall', view: 'DesignArena', license: 'Proprietary' },
-  { rank: 10, model: 'FLUX.1 Pro', provider: 'Black Forest Labs', elo: 1334, winRate: '61.0%', category: 'Image', subtab: 'Overall', view: 'Human Intelligence', license: 'Open Weights' },
-  { rank: 11, model: 'Veo 3', provider: 'Google', elo: 1355, winRate: '64.8%', category: 'Video', subtab: 'Overall', view: 'DesignArena', license: 'Proprietary' },
-  { rank: 12, model: 'ElevenLabs Multilingual v3', provider: 'ElevenLabs', elo: 1340, winRate: '62.9%', category: 'Audio', subtab: 'Overall', view: 'Human Intelligence', license: 'Proprietary' },
+  { rank: 7, model: 'Claude Sonnet 4.5', provider: 'Anthropic', elo: 1352, winRate: '63.5%', category: 'Code', subtab: 'Art & Animation', view: 'DesignArena', license: 'Proprietary' },
+  { rank: 8, model: 'Gemini 2.5 Pro', provider: 'Google', elo: 1344, winRate: '62.2%', category: 'Code', subtab: 'Art & Animation', view: 'Human Intelligence', license: 'Proprietary' },
+  { rank: 9, model: 'Claude Opus 4', provider: 'Anthropic', elo: 1342, winRate: '62.5%', category: 'Office', subtab: 'Overall', view: 'Human Intelligence', license: 'Proprietary' },
+  { rank: 10, model: 'GPT-4o Document Studio', provider: 'OpenAI', elo: 1318, winRate: '58.3%', category: 'Office', subtab: 'Overall', view: 'DesignArena', license: 'Proprietary' },
+  { rank: 11, model: 'Imagen 4 Ultra', provider: 'Google', elo: 1365, winRate: '66.1%', category: 'Image', subtab: 'Overall', view: 'DesignArena', license: 'Proprietary' },
+  { rank: 12, model: 'FLUX.1 Pro', provider: 'Black Forest Labs', elo: 1334, winRate: '61.0%', category: 'Image', subtab: 'Overall', view: 'Human Intelligence', license: 'Open Weights' },
+  { rank: 13, model: 'Veo 3', provider: 'Google', elo: 1355, winRate: '64.8%', category: 'Video', subtab: 'Overall', view: 'DesignArena', license: 'Proprietary' },
+  { rank: 14, model: 'Sora Turbo', provider: 'OpenAI', elo: 1338, winRate: '61.7%', category: 'Video', subtab: 'Overall', view: 'Human Intelligence', license: 'Proprietary' },
+  { rank: 15, model: 'ElevenLabs Multilingual v3', provider: 'ElevenLabs', elo: 1340, winRate: '62.9%', category: 'Audio', subtab: 'Overall', view: 'Human Intelligence', license: 'Proprietary' },
+  { rank: 16, model: 'Gemini Native Audio', provider: 'Google', elo: 1331, winRate: '60.8%', category: 'Audio', subtab: 'Overall', view: 'DesignArena', license: 'Proprietary' },
 ];
 
 const MODELS_CATALOG = [
