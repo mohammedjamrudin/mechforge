@@ -16,7 +16,7 @@ const {
   MODELS_CATALOG,
 } = require('./src/data');
 const { Store } = require('./src/store');
-const { forgeArtifact } = require('./src/forgeEngine');
+const { forgeArtifactAsync } = require('./src/forgeEngine');
 
 function createApp(options = {}) {
   const app = express();
@@ -113,19 +113,76 @@ function createApp(options = {}) {
     res.json({ user });
   });
 
-  app.post('/api/forge', (req, res) => {
-    const check = validateForgeRequest(req.body);
-    if (!check.ok) {
-      return res.status(400).json({ error: check.error });
+  app.post('/api/forge', async (req, res, next) => {
+    try {
+      const check = validateForgeRequest(req.body);
+      if (!check.ok) {
+        return res.status(400).json({ error: check.error });
+      }
+      const reqProvider = String(req.headers['x-ai-provider'] || '').toLowerCase();
+      const reqKey = String(req.headers['x-ai-api-key'] || '').trim();
+      const provider = ['gemini', 'openai'].includes(reqProvider)
+        ? reqProvider
+        : process.env.GEMINI_API_KEY ? 'gemini' : process.env.OPENAI_API_KEY ? 'openai' : '';
+      const apiKey = reqKey && ['gemini', 'openai'].includes(reqProvider)
+        ? reqKey
+        : provider === 'gemini' ? process.env.GEMINI_API_KEY : provider === 'openai' ? process.env.OPENAI_API_KEY : '';
+
+      const artifact = await forgeArtifactAsync({ ...check.value, apiKey, provider });
+      const ownerId = getWorkspaceOwner(req);
+      const project = store.saveProject({
+        ownerId,
+        ...check.value,
+        artifact,
+      });
+      res.status(201).json({ project });
+    } catch (err) {
+      next(err);
     }
-    const artifact = forgeArtifact(check.value);
-    const ownerId = getWorkspaceOwner(req);
-    const project = store.saveProject({
-      ownerId,
-      ...check.value,
-      artifact,
-    });
-    res.status(201).json({ project });
+  });
+
+  app.post('/api/projects/:id/refine', async (req, res, next) => {
+    try {
+      if (!isSafeId(req.params.id)) {
+        return res.status(400).json({ error: 'Invalid project ID.' });
+      }
+      const ownerId = getWorkspaceOwner(req);
+      const existing = store.getProject(req.params.id, ownerId);
+      if (!existing) {
+        return res.status(404).json({ error: 'Project not found.' });
+      }
+      const note = typeof req.body?.refinement === 'string' ? req.body.refinement.trim() : '';
+      if (!note || note.length > 1000) {
+        return res.status(400).json({ error: 'Refinement instruction must be 1-1000 characters.' });
+      }
+      const combinedPrompt = `${existing.prompt} — Update: ${note}`.slice(0, 4000);
+      const reqProvider = String(req.headers['x-ai-provider'] || '').toLowerCase();
+      const reqKey = String(req.headers['x-ai-api-key'] || '').trim();
+      const provider = ['gemini', 'openai'].includes(reqProvider) ? reqProvider : '';
+      const apiKey = provider ? reqKey : '';
+
+      const artifact = await forgeArtifactAsync({
+        mode: existing.mode,
+        option: existing.option,
+        prompt: combinedPrompt,
+        voiceStyle: existing.voiceStyle,
+        attachments: existing.attachments,
+        apiKey,
+        provider,
+      });
+      const project = store.saveProject({
+        ownerId,
+        mode: existing.mode,
+        option: existing.option,
+        prompt: combinedPrompt,
+        voiceStyle: existing.voiceStyle,
+        attachments: existing.attachments,
+        artifact,
+      });
+      res.status(201).json({ project });
+    } catch (err) {
+      next(err);
+    }
   });
 
   app.get('/api/projects', (req, res) => {
@@ -158,7 +215,7 @@ function createApp(options = {}) {
     }
     res.setHeader(
       'Content-Security-Policy',
-      "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline';"
+      "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:;"
     );
     res.setHeader('X-Frame-Options', 'SAMEORIGIN');
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
