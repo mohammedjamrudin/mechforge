@@ -1,51 +1,8 @@
 const { escapeHtml, safeJsonForScript } = require('./security');
-
-function buildWebsiteHtml(prompt, option) {
-  const safePrompt = escapeHtml(prompt);
-  const safeTier = escapeHtml(option || 'Fast');
-  return `<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width,initial-scale=1" />
-<title>MechForge Website Preview</title>
-<style>
-  :root { font-family: system-ui, -apple-system, sans-serif; color: #18181b; background: #faf9f6; }
-  body { margin: 0; padding: 32px; line-height: 1.5; }
-  .shell { max-width: 820px; margin: 0 auto; background: #fff; border: 1px solid #e4e4e7; border-radius: 18px; padding: 28px; box-shadow: 0 12px 30px rgba(0,0,0,0.05); }
-  .badge { display: inline-block; font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 999px; background: #dbeafe; color: #1d4ed8; }
-  h1 { font-size: 28px; margin: 12px 0 8px; }
-  p { color: #52525b; }
-  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; margin-top: 22px; }
-  .card { border: 1px solid #e4e4e7; border-radius: 12px; padding: 16px; background: #fafafa; }
-  .btn { margin-top: 18px; padding: 10px 18px; border: 0; border-radius: 10px; background: #18181b; color: #fff; cursor: pointer; font-weight: 600; }
-</style>
-</head>
-<body>
-  <div class="shell">
-    <span class="badge">MechForge · Website (${safeTier})</span>
-    <h1>${safePrompt}</h1>
-    <p>Generated cleanly in a sandboxed preview. Interactive controls below demonstrate the live layout.</p>
-    <div class="grid">
-      <div class="card"><strong>Overview</strong><p>Responsive layout tailored to your prompt.</p></div>
-      <div class="card"><strong>Architecture</strong><p>Tier: ${safeTier} · Zero external trackers.</p></div>
-      <div class="card"><strong>Interactive State</strong><p id="counter">Clicks: 0</p></div>
-    </div>
-    <button class="btn" id="actBtn">Test Interactive Action</button>
-  </div>
-  <script>
-    let n = 0;
-    document.getElementById('actBtn').addEventListener('click', () => {
-      n += 1;
-      document.getElementById('counter').textContent = 'Clicks: ' + n;
-    });
-  </script>
-</body>
-</html>`;
-}
+const { extractTitle, buildSmartWebsite, buildSmartGame } = require('./forgeBuilders');
 
 function buildMobileHtml(prompt, option) {
-  const safePrompt = escapeHtml(prompt);
+  const title = extractTitle(prompt);
   const safeFw = escapeHtml(option || 'React Native');
   return `<!DOCTYPE html>
 <html lang="en">
@@ -53,39 +10,68 @@ function buildMobileHtml(prompt, option) {
 <meta charset="UTF-8" />
 <style>
   body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #f4f4f5; font-family: system-ui, sans-serif; }
-  .phone { width: 300px; height: 540px; border: 10px solid #18181b; border-radius: 36px; background: #fff; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 20px 45px rgba(0,0,0,0.14); }
+  .phone { width: 310px; height: 540px; border: 10px solid #18181b; border-radius: 36px; background: #fff; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 20px 45px rgba(0,0,0,0.14); }
   .notch { width: 110px; height: 20px; background: #18181b; border-radius: 0 0 14px 14px; margin: 0 auto; }
-  .screen { padding: 18px; flex: 1; display: flex; flex-direction: column; gap: 12px; }
-  .pill { align-self: flex-start; font-size: 11px; font-weight: 600; background: #ede9fe; color: #6d28d9; padding: 4px 10px; border-radius: 999px; }
+  .screen { padding: 18px; flex: 1; display: flex; flex-direction: column; gap: 12px; overflow-y: auto; }
+  .pill { align-self: flex-start; font-size: 11px; font-weight: 700; background: #ede9fe; color: #6d28d9; padding: 4px 10px; border-radius: 999px; }
   .card { background: #faf5ff; border: 1px solid #e9d5ff; border-radius: 14px; padding: 14px; }
-  .tabbar { display: flex; justify-content: space-around; padding: 10px; border-top: 1px solid #e4e4e7; font-size: 12px; color: #52525b; }
-  button { background: #6d28d9; color: #fff; border: 0; border-radius: 10px; padding: 10px; font-weight: 600; cursor: pointer; }
+  .tabbar { display: flex; justify-content: space-around; padding: 8px; border-top: 1px solid #e4e4e7; }
+  .tabbar button { background: transparent; border: 0; color: #71717a; font-size: 12px; font-weight: 600; cursor: pointer; padding: 4px 8px; }
+  .tabbar button.active { color: #6d28d9; }
+  button.act { background: #6d28d9; color: #fff; border: 0; border-radius: 10px; padding: 10px; font-weight: 600; cursor: pointer; }
+  input { border: 1px solid #d4d4d8; border-radius: 10px; padding: 8px 10px; width: 100%; box-sizing: border-box; }
 </style>
 </head>
 <body>
   <div class="phone">
     <div class="notch"></div>
-    <div class="screen">
-      <span class="pill">${safeFw}</span>
-      <h2 style="margin:0;font-size:18px;">${safePrompt}</h2>
-      <div class="card"><strong id="status">Ready</strong><p style="margin:6px 0 0;font-size:13px;color:#52525b;">Tap below to test mobile interaction.</p></div>
-      <button id="tap">Run Action</button>
+    <div class="screen" id="screen"></div>
+    <div class="tabbar">
+      <button type="button" data-tab="home" class="active">Home</button>
+      <button type="button" data-tab="explore">Items</button>
+      <button type="button" data-tab="profile">Profile</button>
     </div>
-    <div class="tabbar"><span>Home</span><span>Explore</span><span>Profile</span></div>
   </div>
   <script>
-    let taps = 0;
-    document.getElementById('tap').addEventListener('click', () => {
-      taps += 1;
-      document.getElementById('status').textContent = 'Activated (' + taps + ')';
-    });
+    let items = ['First item ready', 'Tap + to add more'], taps = 0;
+    const sc = document.getElementById('screen');
+    function show(tab) {
+      document.querySelectorAll('[data-tab]').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+      sc.textContent = '';
+      const p = document.createElement('span'); p.className = 'pill'; p.textContent = ${safeJsonForScript(safeFw)};
+      const h = document.createElement('h2'); h.style.margin = '0'; h.style.fontSize = '18px'; h.textContent = ${safeJsonForScript(title)};
+      sc.append(p, h);
+      if (tab === 'home') {
+        const c = document.createElement('div'); c.className = 'card';
+        const st = document.createElement('strong'); st.textContent = 'Actions run: ' + taps;
+        const desc = document.createElement('p'); desc.style.fontSize = '13px'; desc.style.color = '#52525b'; desc.textContent = ${safeJsonForScript(prompt)};
+        c.append(st, desc);
+        const btn = document.createElement('button'); btn.className = 'act'; btn.textContent = 'Run Action';
+        btn.addEventListener('click', () => { taps++; show('home'); });
+        sc.append(c, btn);
+      } else if (tab === 'explore') {
+        const f = document.createElement('form'); f.style.display = 'flex'; f.style.gap = '6px';
+        const inp = document.createElement('input'); inp.placeholder = 'New item...'; inp.required = true;
+        const add = document.createElement('button'); add.className = 'act'; add.textContent = '+';
+        f.append(inp, add);
+        f.addEventListener('submit', e => { e.preventDefault(); items.unshift(inp.value.trim()); show('explore'); });
+        sc.appendChild(f);
+        items.forEach(it => { const c = document.createElement('div'); c.className = 'card'; c.textContent = it; sc.appendChild(c); });
+      } else {
+        const c = document.createElement('div'); c.className = 'card';
+        c.textContent = 'Local preview running cleanly inside MechForge Mobile Simulator.';
+        sc.appendChild(c);
+      }
+    }
+    document.querySelectorAll('[data-tab]').forEach(b => b.addEventListener('click', () => show(b.dataset.tab)));
+    show('home');
   </script>
 </body>
 </html>`;
 }
 
-function buildCodeArtHtml(prompt) {
-  const safePrompt = escapeHtml(prompt);
+function buildCodeArtHtml(prompt, isVideo) {
+  const safePrompt = escapeHtml(extractTitle(prompt));
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -93,33 +79,42 @@ function buildCodeArtHtml(prompt) {
 <style>
   body { margin: 0; background: #09090b; color: #fff; font-family: system-ui, sans-serif; overflow: hidden; }
   canvas { display: block; width: 100vw; height: 100vh; }
-  .caption { position: fixed; left: 16px; bottom: 16px; background: rgba(24,24,27,0.75); padding: 8px 14px; border-radius: 999px; font-size: 12px; border: 1px solid rgba(255,255,255,0.15); }
+  .bar { position: fixed; left: 16px; right: 16px; bottom: 16px; display: flex; gap: 10px; align-items: center; background: rgba(24,24,27,0.82); padding: 8px 14px; border-radius: 999px; font-size: 12px; border: 1px solid rgba(255,255,255,0.16); }
+  button { background: #2f5d50; color: #fff; border: 0; border-radius: 999px; padding: 5px 12px; font-weight: 600; cursor: pointer; }
 </style>
 </head>
 <body>
   <canvas id="c"></canvas>
-  <div class="caption">Code Art · ${safePrompt}</div>
+  <div class="bar">
+    <span>${isVideo ? 'Motion' : 'Code Art'} · ${safePrompt}</span>
+    <button id="toggleBtn">Pause</button>
+    <button id="palBtn">Palette</button>
+    <input id="spd" type="range" min="0.4" max="3" step="0.2" value="1" />
+  </div>
   <script>
-    const c = document.getElementById('c');
-    const ctx = c.getContext('2d');
+    const c = document.getElementById('c'), ctx = c.getContext('2d');
     function resize() { c.width = innerWidth; c.height = innerHeight; }
     resize(); addEventListener('resize', resize);
-    const pts = Array.from({ length: 48 }, (_, i) => ({
-      x: Math.random() * innerWidth, y: Math.random() * innerHeight,
-      vx: (Math.random() - 0.5) * 1.6, vy: (Math.random() - 0.5) * 1.6,
-      hue: (i * 11) % 360
-    }));
+    let paused = false, pal = 0, spd = 1, t = 0;
+    const pals = [[160,260],[10,55],[200,320]];
+    const pts = Array.from({ length: 54 }, (_, i) => ({ x: Math.random()*innerWidth, y: Math.random()*innerHeight, vx:(Math.random()-0.5)*1.8, vy:(Math.random()-0.5)*1.8, i }));
+    document.getElementById('toggleBtn').addEventListener('click', e => { paused = !paused; e.target.textContent = paused ? 'Play' : 'Pause'; });
+    document.getElementById('palBtn').addEventListener('click', () => { pal = (pal + 1) % pals.length; });
+    document.getElementById('spd').addEventListener('input', e => { spd = Number(e.target.value); });
     function tick() {
-      ctx.fillStyle = 'rgba(9,9,11,0.14)';
-      ctx.fillRect(0, 0, c.width, c.height);
-      for (const p of pts) {
-        p.x += p.vx; p.y += p.vy;
-        if (p.x < 0 || p.x > c.width) p.vx *= -1;
-        if (p.y < 0 || p.y > c.height) p.vy *= -1;
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, 4, 0, Math.PI * 2);
-        ctx.fillStyle = 'hsl(' + p.hue + ',85%,65%)';
-        ctx.fill();
+      if (!paused) {
+        t += 0.02 * spd;
+        ctx.fillStyle = 'rgba(9,9,11,0.16)'; ctx.fillRect(0,0,c.width,c.height);
+        const [h1, h2] = pals[pal];
+        for (const p of pts) {
+          p.x += p.vx * spd; p.y += p.vy * spd;
+          if (p.x < 0 || p.x > c.width) p.vx *= -1;
+          if (p.y < 0 || p.y > c.height) p.vy *= -1;
+          ctx.beginPath(); ctx.arc(p.x, p.y, 4, 0, Math.PI*2);
+          ctx.fillStyle = 'hsl(' + (h1 + (p.i * (h2-h1)/pts.length)) + ',85%,65%)';
+          ctx.fill();
+        }
+        ${isVideo ? `ctx.fillStyle='rgba(255,255,255,0.92)';ctx.font='bold 28px Georgia, serif';ctx.textAlign='center';ctx.fillText(${safeJsonForScript(extractTitle(prompt))},c.width/2,c.height/2+Math.sin(t)*14);` : ''}
       }
       requestAnimationFrame(tick);
     }
@@ -129,104 +124,92 @@ function buildCodeArtHtml(prompt) {
 </html>`;
 }
 
-function buildGameHtml(prompt) {
-  const safePrompt = escapeHtml(prompt);
-  return `<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="UTF-8" />
-<style>
-  body { margin: 0; background: #111827; color: #f9fafb; font-family: system-ui, sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100vh; }
-  canvas { border: 2px solid #4f46e5; border-radius: 12px; background: #030712; }
-  .hud { margin-bottom: 10px; font-size: 14px; }
-</style>
-</head>
-<body>
-  <div class="hud"><strong>${safePrompt}</strong> · Score: <span id="sc">0</span> (Move mouse to play)</div>
-  <canvas id="g" width="460" height="280"></canvas>
-  <script>
-    const c = document.getElementById('g'), ctx = c.getContext('2d'), sc = document.getElementById('sc');
-    let px = 190, bx = 230, by = 140, vx = 3, vy = -3, score = 0;
-    c.addEventListener('mousemove', (e) => {
-      const r = c.getBoundingClientRect();
-      px = Math.max(0, Math.min(c.width - 80, e.clientX - r.left - 40));
-    });
-    function loop() {
-      ctx.clearRect(0, 0, c.width, c.height);
-      bx += vx; by += vy;
-      if (bx < 8 || bx > c.width - 8) vx *= -1;
-      if (by < 8) vy *= -1;
-      if (by > c.height - 24 && bx > px && bx < px + 80) {
-        vy = -Math.abs(vy); score += 1; sc.textContent = String(score);
-      } else if (by > c.height) {
-        bx = 230; by = 120; vy = -3; score = 0; sc.textContent = '0';
-      }
-      ctx.fillStyle = '#818cf8'; ctx.fillRect(px, c.height - 16, 80, 10);
-      ctx.beginPath(); ctx.arc(bx, by, 7, 0, Math.PI * 2); ctx.fillStyle = '#34d399'; ctx.fill();
-      requestAnimationFrame(loop);
-    }
-    loop();
-  </script>
-</body>
-</html>`;
+function getSvgDimensions(option) {
+  const map = {
+    '1:1': [600, 600],
+    '3:2': [720, 480],
+    '2:3': [480, 720],
+    '16:9': [800, 450],
+    '9:16': [450, 800],
+  };
+  return map[option] || [640, 360];
 }
 
-function buildSvgMarkup(prompt) {
-  const safePrompt = escapeHtml(prompt.slice(0, 48));
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" width="640" height="360">
+function buildSvgMarkup(prompt, option) {
+  const [w, h] = getSvgDimensions(option);
+  const safePrompt = escapeHtml(extractTitle(prompt).slice(0, 44));
+  const dark = /\b(dark|night|space|neon)\b/i.test(prompt);
+  const bg1 = dark ? '#0f172a' : '#faf9f6';
+  const bg2 = dark ? '#1e293b' : '#e7e5e4';
+  const txt = dark ? '#f8fafc' : '#18181b';
+  const cx = Math.round(w / 2);
+  const cy = Math.round(h / 2 - 20);
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}">
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#faf9f6"/>
-      <stop offset="100%" stop-color="#e7e5e4"/>
+      <stop offset="0%" stop-color="${bg1}"/>
+      <stop offset="100%" stop-color="${bg2}"/>
     </linearGradient>
     <linearGradient id="forge" x1="0" y1="0" x2="1" y2="1">
       <stop offset="0%" stop-color="#2f5d50"/>
-      <stop offset="100%" stop-color="#18181b"/>
+      <stop offset="100%" stop-color="#10b981"/>
     </linearGradient>
   </defs>
-  <rect width="640" height="360" rx="24" fill="url(#bg)"/>
-  <circle cx="320" cy="160" r="88" fill="url(#forge)" opacity="0.12"/>
-  <path d="M240 185 L400 185 L376 232 L264 232 Z" fill="url(#forge)"/>
-  <path d="M275 140 L320 96 L365 140 L320 165 Z" fill="#d97706" opacity="0.88"/>
-  <text x="320" y="290" text-anchor="middle" font-family="Georgia, serif" font-size="20" fill="#18181b">${safePrompt}</text>
-  <text x="320" y="318" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12" fill="#71717a">Forged by MechForge</text>
+  <rect width="${w}" height="${h}" rx="24" fill="url(#bg)"/>
+  <circle cx="${cx}" cy="${cy}" r="${Math.round(Math.min(w, h) * 0.22)}" fill="url(#forge)" opacity="0.16"/>
+  <path d="M${cx - 80} ${cy + 25} L${cx + 80} ${cy + 25} L${cx + 56} ${cy + 72} L${cx - 56} ${cy + 72} Z" fill="url(#forge)"/>
+  <path d="M${cx - 45} ${cy - 20} L${cx} ${cy - 66} L${cx + 45} ${cy - 20} L${cx} ${cy + 5} Z" fill="#d97706" opacity="0.9"/>
+  <text x="${cx}" y="${h - 64}" text-anchor="middle" font-family="Georgia, serif" font-size="22" fill="${txt}">${safePrompt}</text>
+  <text x="${cx}" y="${h - 34}" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12" fill="#71717a">Forged by MechForge${option ? ' · ' + escapeHtml(option) : ''}</text>
 </svg>`;
 }
 
 function build3dHtml(prompt, option) {
-  const safePrompt = escapeHtml(prompt);
+  const safePrompt = escapeHtml(extractTitle(prompt));
   const safeOpt = escapeHtml(option || 'Fast');
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8" />
 <style>
-  body { margin: 0; background: #0f172a; color: #e2e8f0; font-family: system-ui, sans-serif; display: grid; place-items: center; height: 100vh; }
-  .label { position: fixed; top: 14px; left: 16px; font-size: 12px; background: rgba(15,23,42,0.8); padding: 6px 12px; border-radius: 999px; border: 1px solid #334155; }
+  body { margin: 0; background: #0f172a; color: #e2e8f0; font-family: system-ui, sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100vh; gap: 10px; }
+  .bar { display: flex; gap: 10px; align-items: center; font-size: 12px; }
+  button { background: #1e293b; color: #e2e8f0; border: 1px solid #334155; border-radius: 8px; padding: 5px 10px; cursor: pointer; }
+  canvas { cursor: grab; }
 </style>
 </head>
 <body>
-  <div class="label">3D Asset (${safeOpt}) · ${safePrompt}</div>
-  <canvas id="c" width="460" height="320"></canvas>
+  <div class="bar"><strong>3D Asset (${safeOpt})</strong> · ${safePrompt}</div>
+  <canvas id="c" width="460" height="290"></canvas>
+  <div class="bar">
+    <button id="spinBtn">Pause Spin</button>
+    <button id="shapeBtn">Switch Shape</button>
+    <label>Zoom <input id="zoom" type="range" min="110" max="260" value="180" /></label>
+  </div>
   <script>
     const c = document.getElementById('c'), ctx = c.getContext('2d');
-    const verts = [[-1,-1,-1],[1,-1,-1],[1,1,-1],[-1,1,-1],[-1,-1,1],[1,-1,1],[1,1,1],[-1,1,1]];
-    const edges = [[0,1],[1,2],[2,3],[3,0],[4,5],[5,6],[6,7],[7,4],[0,4],[1,5],[2,6],[3,7]];
-    let a = 0;
+    const cube = { v:[[-1,-1,-1],[1,-1,-1],[1,1,-1],[-1,1,-1],[-1,-1,1],[1,-1,1],[1,1,1],[-1,1,1]], e:[[0,1],[1,2],[2,3],[3,0],[4,5],[5,6],[6,7],[7,4],[0,4],[1,5],[2,6],[3,7]] };
+    const pyr = { v:[[0,-1.3,0],[-1,1,-1],[1,1,-1],[1,1,1],[-1,1,1]], e:[[0,1],[0,2],[0,3],[0,4],[1,2],[2,3],[3,4],[4,1]] };
+    let shape=0,ax=0.3,ay=0.4,spin=true,drag=false,lx=0,ly=0,zoom=180;
+    document.getElementById('spinBtn').addEventListener('click',e=>{spin=!spin;e.target.textContent=spin?'Pause Spin':'Resume Spin';});
+    document.getElementById('shapeBtn').addEventListener('click',()=>{shape=(shape+1)%2;});
+    document.getElementById('zoom').addEventListener('input',e=>{zoom=Number(e.target.value);});
+    c.addEventListener('mousedown',e=>{drag=true;lx=e.clientX;ly=e.clientY;});
+    addEventListener('mouseup',()=>{drag=false;});
+    addEventListener('mousemove',e=>{if(!drag)return;ay+=(e.clientX-lx)*0.01;ax+=(e.clientY-ly)*0.01;lx=e.clientX;ly=e.clientY;});
     function draw() {
-      a += 0.02;
-      ctx.clearRect(0, 0, c.width, c.height);
-      const proj = verts.map(([x, y, z]) => {
-        const rx = x * Math.cos(a) - z * Math.sin(a);
-        const rz = x * Math.sin(a) + z * Math.cos(a);
-        const ry = y * Math.cos(a * 0.6) - rz * Math.sin(a * 0.6);
-        const fz = y * Math.sin(a * 0.6) + rz * Math.cos(a * 0.6) + 4;
-        return [c.width / 2 + (rx * 180) / fz, c.height / 2 + (ry * 180) / fz];
+      if (spin && !drag) ay += 0.018;
+      ctx.clearRect(0,0,c.width,c.height);
+      const s = shape === 0 ? cube : pyr;
+      const proj = s.v.map(([x,y,z]) => {
+        const rx = x*Math.cos(ay) - z*Math.sin(ay);
+        const rz = x*Math.sin(ay) + z*Math.cos(ay);
+        const ry = y*Math.cos(ax) - rz*Math.sin(ax);
+        const fz = y*Math.sin(ax) + rz*Math.cos(ax) + 4;
+        return [c.width/2 + (rx*zoom)/fz, c.height/2 + (ry*zoom)/fz];
       });
       ctx.strokeStyle = '#34d399'; ctx.lineWidth = 2;
-      for (const [i, j] of edges) {
-        ctx.beginPath(); ctx.moveTo(proj[i][0], proj[i][1]); ctx.lineTo(proj[j][0], proj[j][1]); ctx.stroke();
-      }
+      for (const [i,j] of s.e) { ctx.beginPath(); ctx.moveTo(proj[i][0],proj[i][1]); ctx.lineTo(proj[j][0],proj[j][1]); ctx.stroke(); }
       requestAnimationFrame(draw);
     }
     draw();
@@ -235,65 +218,128 @@ function build3dHtml(prompt, option) {
 </html>`;
 }
 
-function forgeArtifact({ mode, prompt, option, voiceStyle, attachments }) {
+async function tryExternalAiBuild({ mode, prompt, option, apiKey, provider }) {
+  if (!apiKey || !['Website', 'Mobile App', 'Game', 'Code Art', 'Code to Video', '3D Asset'].includes(mode)) {
+    return null;
+  }
+  const sysPrompt = `Return ONLY a complete self-contained HTML5 document (no markdown fences, no external CDN scripts) implementing this ${mode} request${option ? ` (${option} tier)` : ''}: ${prompt}. Make every button, tab, and control fully functional.`;
+
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 15_000);
+  try {
+    let text = '';
+    if (provider === 'openai') {
+      const res = await fetch('https://api.openai.com/v1/chat/completions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
+        body: JSON.stringify({
+          model: 'gpt-4o-mini',
+          messages: [{ role: 'user', content: sysPrompt }],
+          temperature: 0.4,
+        }),
+        signal: controller.signal,
+      });
+      if (!res.ok) return null;
+      const json = await res.json();
+      text = json.choices?.[0]?.message?.content || '';
+    } else if (provider === 'gemini') {
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ contents: [{ parts: [{ text: sysPrompt }] }] }),
+        signal: controller.signal,
+      });
+      if (!res.ok) return null;
+      const json = await res.json();
+      text = json.candidates?.[0]?.content?.parts?.[0]?.text || '';
+    }
+    const cleaned = text.replace(/^```html\s*/i, '').replace(/```\s*$/i, '').trim();
+    if (cleaned.toLowerCase().includes('<html') && cleaned.toLowerCase().includes('</html>')) {
+      return cleaned;
+    }
+    return null;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+function forgeArtifact({ mode, prompt, option, voiceStyle, attachments, aiHtml, engine }) {
   const createdAt = new Date().toISOString();
-  const base = { mode, option, createdAt, attachmentCount: attachments.length };
+  const base = {
+    mode,
+    option,
+    createdAt,
+    attachmentCount: (attachments || []).length,
+    engine: engine || 'MechForge Built-in Builder',
+  };
+
+  if (aiHtml) {
+    return { ...base, kind: 'html', filename: `mechforge-${mode.toLowerCase().replace(/\s+/g, '-')}.html`, mime: 'text/html', content: aiHtml };
+  }
 
   switch (mode) {
-    case 'Website': {
-      const html = buildWebsiteHtml(prompt, option);
-      return { ...base, kind: 'html', filename: 'mechforge-website.html', mime: 'text/html', content: html };
-    }
-    case 'Mobile App': {
-      const html = buildMobileHtml(prompt, option);
-      return { ...base, kind: 'html', filename: 'mechforge-mobile-preview.html', mime: 'text/html', content: html };
-    }
+    case 'Website':
+      return { ...base, kind: 'html', filename: 'mechforge-website.html', mime: 'text/html', content: buildSmartWebsite(prompt, option) };
+    case 'Mobile App':
+      return { ...base, kind: 'html', filename: 'mechforge-mobile-preview.html', mime: 'text/html', content: buildMobileHtml(prompt, option) };
     case 'Code Art':
-    case 'Code to Video': {
-      const html = buildCodeArtHtml(prompt);
-      return { ...base, kind: 'html', filename: 'mechforge-motion.html', mime: 'text/html', content: html };
-    }
-    case 'Game': {
-      const html = buildGameHtml(prompt);
-      return { ...base, kind: 'html', filename: 'mechforge-game.html', mime: 'text/html', content: html };
-    }
-    case '3D Asset': {
-      const html = build3dHtml(prompt, option);
-      return { ...base, kind: 'html', filename: 'mechforge-3d-preview.html', mime: 'text/html', content: html };
-    }
+      return { ...base, kind: 'html', filename: 'mechforge-code-art.html', mime: 'text/html', content: buildCodeArtHtml(prompt, false) };
+    case 'Code to Video':
+      return { ...base, kind: 'html', filename: 'mechforge-motion.html', mime: 'text/html', content: buildCodeArtHtml(prompt, true) };
+    case 'Game':
+      return { ...base, kind: 'html', filename: 'mechforge-game.html', mime: 'text/html', content: buildSmartGame(prompt) };
+    case '3D Asset':
+      return { ...base, kind: 'html', filename: 'mechforge-3d-preview.html', mime: 'text/html', content: build3dHtml(prompt, option) };
     case 'Image':
-    case 'SVG': {
-      const svg = buildSvgMarkup(prompt);
-      return { ...base, kind: 'svg', filename: 'mechforge-graphic.svg', mime: 'image/svg+xml', content: svg };
-    }
-    case 'Spreadsheet': {
-      const rows = [
-        ['Item', 'Category', 'Status', 'Estimate'],
-        [prompt.slice(0, 40), 'Core', 'Ready', '$1,200'],
-        ['Verification & QA', 'Security', 'Passed', '$400'],
-        ['Deployment', 'Release', 'Scheduled', '$250'],
-      ];
-      return { ...base, kind: 'spreadsheet', filename: 'mechforge-sheet.csv', mime: 'text/csv', rows };
-    }
-    case 'Slides': {
-      const slides = [
-        { title: prompt.slice(0, 50), body: 'Generated by MechForge Slide Studio' },
-        { title: 'Problem & Opportunity', body: 'Streamlined workflow tailored to your prompt.' },
-        { title: 'Execution Plan', body: 'Modular architecture, automated security checks, rapid iteration.' },
-      ];
-      return { ...base, kind: 'slides', filename: 'mechforge-slides.json', mime: 'application/json', slides };
-    }
-    case 'PDF': {
-      const doc = {
-        title: prompt.slice(0, 70),
-        sections: [
-          { heading: 'Executive Summary', text: `MechForge prepared this structured document for: ${prompt}` },
-          { heading: 'Key Deliverables', text: 'Validated structure, clean typography, ready to print or save as PDF.' },
+    case 'SVG':
+      return { ...base, kind: 'svg', filename: 'mechforge-graphic.svg', mime: 'image/svg+xml', content: buildSvgMarkup(prompt, option) };
+    case 'Spreadsheet':
+      return {
+        ...base,
+        kind: 'spreadsheet',
+        filename: 'mechforge-sheet.csv',
+        mime: 'text/csv',
+        rows: [
+          ['Item', 'Category', 'Status', 'Estimate'],
+          [extractTitle(prompt), 'Core Build', 'Ready', '1200'],
+          ['UI & Interactivity', 'Frontend', 'Complete', '650'],
+          ['Security & QA Audit', 'Verification', 'Passed', '400'],
+          ['Launch & Docs', 'Release', 'Scheduled', '250'],
         ],
       };
-      return { ...base, kind: 'document', filename: 'mechforge-brief.txt', mime: 'text/plain', doc };
-    }
-    case 'Text-to-Speech': {
+    case 'Slides':
+      return {
+        ...base,
+        kind: 'slides',
+        filename: 'mechforge-slides.json',
+        mime: 'application/json',
+        slides: [
+          { title: extractTitle(prompt), body: 'Forged presentation generated by MechForge Slide Studio.', notes: 'Open with the core user problem.' },
+          { title: 'Why Now', body: 'Users expect fast, interactive software tailored to their exact workflow.', notes: 'Highlight speed and simplicity.' },
+          { title: 'Core Solution', body: `Custom experience built around: ${prompt}`, notes: 'Walk through the live prototype.' },
+          { title: 'Architecture & Security', body: 'Strict CSP, sandboxed previews, XSS escaping, and automated test coverage.', notes: 'Reassure stakeholders on safety.' },
+          { title: 'Next Milestones', body: 'Gather feedback, iterate with Refine Build, and ship v1.0.', notes: 'End with a clear call to action.' },
+        ],
+      };
+    case 'PDF':
+      return {
+        ...base,
+        kind: 'document',
+        filename: 'mechforge-brief.txt',
+        mime: 'text/plain',
+        doc: {
+          title: extractTitle(prompt),
+          sections: [
+            { heading: 'Executive Summary', text: `Structured document generated by MechForge for: ${prompt}` },
+            { heading: 'Objectives & Scope', text: 'Deliver a reliable, bug-free solution with clean UX and verified security controls.' },
+            { heading: 'Action Plan', text: '1. Prototype core flow  2. Validate edge cases  3. Run automated security tests  4. Deploy.' },
+          ],
+        },
+      };
+    case 'Text-to-Speech':
       return {
         ...base,
         kind: 'speech',
@@ -303,12 +349,24 @@ function forgeArtifact({ mode, prompt, option, voiceStyle, attachments }) {
         voiceStyle: voiceStyle || 'Neutral, clear narrator',
         meta: safeJsonForScript({ mode, voiceStyle }),
       };
-    }
-    default: {
-      const html = buildWebsiteHtml(prompt, option);
-      return { ...base, kind: 'html', filename: 'mechforge-output.html', mime: 'text/html', content: html };
-    }
+    default:
+      return { ...base, kind: 'html', filename: 'mechforge-output.html', mime: 'text/html', content: buildSmartWebsite(prompt, option) };
   }
 }
 
-module.exports = { forgeArtifact };
+async function forgeArtifactAsync(params) {
+  const aiHtml = await tryExternalAiBuild({
+    mode: params.mode,
+    prompt: params.prompt,
+    option: params.option,
+    apiKey: params.apiKey,
+    provider: params.provider,
+  });
+  return forgeArtifact({
+    ...params,
+    aiHtml,
+    engine: aiHtml ? `Live AI (${params.provider})` : 'MechForge Built-in Builder',
+  });
+}
+
+module.exports = { forgeArtifact, forgeArtifactAsync };
