@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MechForge | Create with AI, Compare Models</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="app-shell" id="appShell">
+    <!-- Collapsible Left Sidebar -->
+    <aside class="sidebar collapsed" id="sidebar" aria-label="Primary Sidebar">
+      <div class="sidebar-top">
+        <button class="icon-btn" id="sidebarToggle" aria-label="Open sidebar" title="Toggle sidebar">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="3"/><line x1="9" y1="3" x2="9" y2="21"/></svg>
+        </button>
+        <a href="#home" class="brand-wordmark sidebar-only" data-nav="home">
+          <span class="brand-mark">&lt;&gt;</span> MechForge
+        </a>
+      </div>
+
+      <div class="sidebar-group">
+        <button class="side-item" id="btnNewProject" title="New project">
+          <span class="side-icon">+</span>
+          <span class="side-label" data-i18n="newProject">New project</span>
+        </button>
+        <button class="side-item" id="btnSearchNav" title="Search">
+          <span class="side-icon">⌕</span>
+          <span class="side-label" data-i18n="search">Search</span>
+        </button>
+        <button class="side-item" id="btnLibraryNav" title="Library">
+          <span class="side-icon">◫</span>
+          <span class="side-label" data-i18n="library">Library</span>
+        </button>
+      </div>
+
+      <div class="sidebar-divider"></div>
+
+      <div class="sidebar-group">
+        <button class="side-item" data-nav="leaderboard" title="Leaderboards">
+          <span class="side-icon">🏆</span>
+          <span class="side-label" data-i18n="leaderboards">Leaderboards</span>
+        </button>
+        <button class="side-item" data-nav="models" title="Models">
+          <span class="side-icon">◈</span>
+          <span class="side-label" data-i18n="models">Models</span>
+        </button>
+        <button class="side-item" data-nav="blog" title="Blog">
+          <span class="side-icon">✎</span>
+          <span class="side-label">Blog</span>
+        </button>
+        <button class="side-item" data-nav="methodology" title="Methodology">
+          <span class="side-icon">◎</span>
+          <span class="side-label">Methodology</span>
+        </button>
+      </div>
+
+      <div class="sidebar-bottom">
+        <button class="side-item" id="btnCookieSettings" title="Cookie settings">
+          <span class="side-icon">🍪</span>
+          <span class="side-label">Cookie settings</span>
+        </button>
+        <div class="sidebar-auth-card sidebar-only" id="sidebarAuthCard">
+          <p class="auth-card-title">Save your projects, search past chats, and build with top models.</p>
+          <div class="auth-card-actions">
+            <button class="btn-outline small" id="sidebarLoginBtn">Log in</button>
+            <button class="btn-primary small" id="sidebarSignupBtn">Sign up</button>
+          </div>
+        </div>
+        <button class="side-item collapsed-only" id="collapsedLoginBtn" title="Log in">
+          <span class="side-icon">↪</span>
+          <span class="side-label">Log in</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- Inset Main Panel -->
+    <div class="main-panel">
+      <header class="topbar">
+        <div class="topbar-left">
+          <a href="#home" class="brand-wordmark" data-nav="home">
+            <span class="brand-mark">&lt;&gt;</span> MechForge
+          </a>
+        </div>
+        <nav class="topbar-nav" aria-label="Main navigation">
+          <button class="nav-link" data-nav="leaderboard" data-i18n="leaderboards">Leaderboards</button>
+          <button class="nav-link" data-nav="models" data-i18n="models">Models</button>
+          <button class="nav-link" data-nav="blog">Blog</button>
+          <button class="nav-link" data-nav="methodology">Methodology</button>
+          <button class="nav-link" data-nav="careers">Join Us</button>
+        </nav>
+        <div class="topbar-right">
+          <div class="lang-wrap">
+            <button class="lang-btn" id="langToggle" aria-haspopup="true" aria-expanded="false">EN ▾</button>
+            <div class="popover lang-popover hidden" id="langPopover" role="menu"></div>
+          </div>
+          <button class="btn-primary" id="topSignInBtn" data-i18n="signIn">Sign In</button>
+          <div class="user-pill hidden" id="userPill">
+            <span id="userEmailLabel"></span>
+            <button class="btn-link" id="logoutBtn">Log out</button>
+          </div>
+        </div>
+      </header>
+
+      <!-- View: Home / Creation Studio -->
+      <main class="view-section" id="viewHome">
+        <div class="hero-container">
+          <div class="hero-brand-pill">
+            <span class="brand-mark pulse">&lt;&gt;</span>
+            <span>MechForge</span>
+          </div>
+          <h1 class="hero-title" id="heroTitle" data-i18n="hero">What are you creating today?</h1>
+
+          <!-- Prompt Input Card -->
+          <section class="prompt-card" aria-label="Creation prompt">
+            <div class="active-chips" id="activeChips"></div>
+
+            <textarea
+              id="promptInput"
+              class="prompt-textarea"
+              rows="3"
+              maxlength="4000"
+              aria-label="Prompt"
+              placeholder="Ask MechForge to build a dashboard for tracking my..."
+            ></textarea>
+
+            <!-- Secondary Voice Style input for Text-to-Speech -->
+            <div class="voice-style-wrap hidden" id="voiceStyleWrap">
+              <div class="prompt-divider"></div>
+              <input
+                type="text"
+                id="voiceStyleInput"
+                class="voice-style-input"
+                maxlength="200"
+                aria-label="Voice style (optional)"
+                placeholder="e.g. warm, calm narrator with a British accent"
+              />
+            </div>
+
+            <div class="prompt-toolbar">
+              <div class="prompt-toolbar-left">
+                <div class="attach-wrap">
+                  <button class="circle-icon-btn" id="attachBtn" aria-label="Add files and more" title="Add files and more">+</button>
+                  <div class="popover attach-popover hidden" id="attachPopover"></div>
+                </div>
+                <input type="file" id="hiddenFileInput" class="hidden" />
+
+                <!-- Mode-specific dropdown -->
+                <div class="mode-dropdown-wrap hidden" id="modeDropdownWrap">
+                  <button class="mode-select-btn" id="modeSelectBtn" type="button"></button>
+                  <div class="popover mode-select-popover hidden" id="modeSelectPopover"></div>
+                </div>
+              </div>
+
+              <button class="submit-btn" id="submitPromptBtn" disabled aria-label="Submit prompt" title="Submit prompt">
+                ↑
+              </button>
+            </div>
+          </section>
+
+          <!-- 12 Creation Mode Pills -->
+          <div class="modes-grid" id="modesGrid" role="group" aria-label="Creation modes"></div>
+
+          <!-- Output Preview Studio (shown after forging) -->
+          <section class="result-panel hidden" id="resultPanel" aria-live="polite">
+            <div class="result-header">
+              <div>
+                <span class="result-badge" id="resultBadge"></span>
+                <h2 class="result-title" id="resultTitle"></h2>
+              </div>
+              <div class="result-actions">
+                <button class="btn-outline small" id="downloadResultBtn">Download</button>
+                <button class="btn-primary small" id="newPromptFromResultBtn">New Prompt</button>
+              </div>
+            </div>
+            <div class="result-body" id="resultBody"></div>
+          </section>
+        </div>
+
+        <!-- Subtle monochrome amphitheater illustration -->
+        <svg class="arena-bg" viewBox="0 0 1200 220" preserveAspectRatio="none" aria-hidden="true">
+          <path d="M0 220 Q600 90 1200 220" fill="none" stroke="#d6d3d1" stroke-width="1.5"/>
+          <path d="M90 220 Q600 120 1110 220" fill="none" stroke="#e7e5e4" stroke-width="1.2"/>
+          <path d="M210 220 Q600 150 990 220" fill="none" stroke="#e7e5e4" stroke-width="1"/>
+          <line x1="600" y1="125" x2="600" y2="220" stroke="#e7e5e4" stroke-width="1"/>
+          <line x1="360" y1="152" x2="310" y2="220" stroke="#e7e5e4" stroke-width="1"/>
+          <line x1="840" y1="152" x2="890" y2="220" stroke="#e7e5e4" stroke-width="1"/>
+        </svg>
+      </main>
+
+      <!-- View: Leaderboards -->
+      <section class="view-section page-view hidden" id="viewLeaderboard">
+        <div class="page-header">
+          <div>
+            <h1>Leaderboards</h1>
+            <p class="muted">Human-preference benchmarks across Code, Office, Image, Video, and Audio.</p>
+          </div>
+          <div class="segmented" id="lbViewToggle">
+            <button class="seg-btn active" data-lb-view="DesignArena">DesignArena</button>
+            <button class="seg-btn" data-lb-view="Human Intelligence">Human Intelligence</button>
+          </div>
+        </div>
+        <div class="tab-row" id="lbCategoryTabs">
+          <button class="tab-btn active" data-lb-cat="Code">Code</button>
+          <button class="tab-btn" data-lb-cat="Office">Office</button>
+          <button class="tab-btn" data-lb-cat="Image">Image</button>
+          <button class="tab-btn" data-lb-cat="Video">Video</button>
+          <button class="tab-btn" data-lb-cat="Audio">Audio</button>
+        </div>
+        <div class="subtab-row" id="lbSubtabs">
+          <button class="subtab-btn active" data-lb-sub="Overall">Overall</button>
+          <button class="subtab-btn" data-lb-sub="Website">Website</button>
+          <button class="subtab-btn" data-lb-sub="Game Dev">Game Dev</button>
+          <button class="subtab-btn" data-lb-sub="Mobile Dev">Mobile Dev</button>
+          <button class="subtab-btn" data-lb-sub="3D Design">3D Design</button>
+        </div>
+        <div class="table-card">
+          <table class="data-table">
+            <thead>
+              <tr><th>Rank</th><th>Model</th><th>Provider</th><th>Category</th><th>Elo</th><th>Win Rate</th></tr>
+            </thead>
+            <tbody id="leaderboardBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- View: Models -->
+      <section class="view-section page-view hidden" id="viewModels">
+        <div class="page-header">
+          <div>
+            <h1>Models Catalog</h1>
+            <p class="muted">Explore and compare leading generative models across arenas.</p>
+          </div>
+          <button class="btn-outline" id="toggleCompareBtn">Compare Selected (0)</button>
+        </div>
+        <div class="filter-bar">
+          <input type="search" id="modelSearchInput" class="search-input" placeholder="Search models or providers..." />
+          <select id="modelArenaFilter" class="filter-select">
+            <option value="All">All Arenas</option>
+            <option value="Code">Code</option>
+            <option value="Image">Image</option>
+            <option value="Video">Video</option>
+            <option value="Audio">Audio</option>
+          </select>
+          <select id="modelLicenseFilter" class="filter-select">
+            <option value="All">All Licenses</option>
+            <option value="Proprietary">Proprietary</option>
+            <option value="Open Weights">Open Weights</option>
+          </select>
+        </div>
+        <div class="compare-drawer hidden" id="compareDrawer"></div>
+        <div class="models-grid" id="modelsGrid"></div>
+      </section>
+
+      <!-- View: Library / Search -->
+      <section class="view-section page-view hidden" id="viewLibrary">
+        <div class="page-header">
+          <div>
+            <h1>Project Library</h1>
+            <p class="muted">Your forged websites, apps, graphics, and documents.</p>
+          </div>
+          <input type="search" id="librarySearchInput" class="search-input" placeholder="Search your projects..." />
+        </div>
+        <div class="models-grid" id="libraryGrid"></div>
+      </section>
+
+      <!-- View: Static Info (Blog / Methodology / Join Us) -->
+      <section class="view-section page-view hidden" id="viewInfo">
+        <div class="info-card" id="infoCard"></div>
+      </section>
+    </div>
+  </div>
+
+  <!-- Auth Modal -->
+  <div class="modal-backdrop hidden" id="authModal" role="dialog" aria-modal="true" aria-labelledby="authModalTitle">
+    <div class="modal-card">
+      <button class="modal-close" id="closeAuthModal" aria-label="Close">×</button>
+      <div class="hero-brand-pill small"><span class="brand-mark">&lt;&gt;</span> MechForge</div>
+      <h2 id="authModalTitle">Find the model that knows your taste.</h2>
+      <p class="muted">Sign in or create a local MechForge account to save projects privately.</p>
+      <form id="authForm" class="auth-form">
+        <label class="field-label" for="authEmail">Email</label>
+        <input id="authEmail" type="email" required maxlength="120" placeholder="Enter your email" />
+        <label class="field-label" for="authPassword">Password (min 8 chars)</label>
+        <input id="authPassword" type="password" required minlength="8" maxlength="128" placeholder="Enter your password" />
+        <p class="form-error hidden" id="authError"></p>
+        <div class="auth-submit-row">
+          <button type="submit" class="btn-primary full" id="authSubmitBtn">Continue</button>
+        </div>
+      </form>
+      <div class="auth-switch">
+        <span id="authSwitchText">New to MechForge?</span>
+        <button type="button" class="btn-link" id="authSwitchBtn">Create account</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Cookie Settings Dialog -->
+  <div class="cookie-banner hidden" id="cookieDialog" role="dialog" aria-label="Cookie settings">
+    <p>Local storage &amp; session cookies keep your MechForge workspace working smoothly.</p>
+    <div class="cookie-actions">
+      <button class="btn-outline small" id="cookieDecline">Decline</button>
+      <button class="btn-primary small" id="cookieAccept">Accept</button>
+      <button class="modal-close inline" id="cookieClose" aria-label="Close">×</button>
+    </div>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>
