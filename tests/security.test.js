@@ -59,9 +59,31 @@ describe('MechForge Security Test Suite', () => {
       assert.equal(getRes.status, 400);
       const prevRes = await fetch(`${baseUrl}/api/projects/${badId}/preview`);
       assert.equal(prevRes.status, 400);
+      const refRes = await fetch(`${baseUrl}/api/projects/${badId}/refine`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ refinement: 'test' }),
+      });
+      assert.equal(refRes.status, 400);
       const delRes = await fetch(`${baseUrl}/api/projects/${badId}`, { method: 'DELETE' });
       assert.equal(delRes.status, 400);
     }
+  });
+
+  it('never leaks user-supplied AI API keys in responses', async () => {
+    const fakeKey = 'SECRET_KEY_SHOULD_NOT_LEAK_12345';
+    const res = await fetch(`${baseUrl}/api/forge`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-ai-provider': 'openai',
+        'x-ai-api-key': fakeKey,
+      },
+      body: JSON.stringify({ mode: 'Website', prompt: 'Build a notes app' }),
+    });
+    const text = await res.text();
+    assert.equal(res.status, 201);
+    assert.ok(!text.includes(fakeKey));
   });
 
   it('rejects invalid modes, options, disallowed attachments, and oversized payloads', async () => {
