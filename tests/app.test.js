@@ -40,6 +40,48 @@ describe('MechForge Functional API Suite', () => {
     const cfg = await fetch(`${baseUrl}/api/config`).then((r) => r.json());
     assert.equal(cfg.modes.length, 12);
     assert.equal(cfg.languages.length, 13);
+    for (const l of cfg.languages) {
+      assert.ok(cfg.translations[l.code], `Missing translation for ${l.code}`);
+    }
+  });
+
+  it('builds real tailored apps for specific prompts and supports refine', async () => {
+    const calc = await fetch(`${baseUrl}/api/forge`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ mode: 'Website', prompt: 'Build a working calculator with dark mode' }),
+    }).then((r) => r.json());
+    assert.ok(calc.project.artifact.content.includes('Calculator'));
+
+    const snake = await fetch(`${baseUrl}/api/forge`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ mode: 'Game', prompt: 'Build a classic Snake game' }),
+    }).then((r) => r.json());
+    assert.ok(snake.project.artifact.content.includes('ArrowUp'));
+
+    const refined = await fetch(`${baseUrl}/api/projects/${calc.project.id}/refine`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ refinement: 'add light theme toggle' }),
+    });
+    assert.equal(refined.status, 201);
+    const refData = await refined.json();
+    assert.ok(refData.project.prompt.includes('add light theme toggle'));
+
+    const fallback = await fetch(`${baseUrl}/api/forge`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-ai-provider': 'gemini',
+        'x-ai-api-key': 'invalid-test-key',
+      },
+      body: JSON.stringify({ mode: 'Website', prompt: 'Build a todo task manager' }),
+    });
+    assert.equal(fallback.status, 201);
+    const fbData = await fallback.json();
+    assert.equal(fbData.project.artifact.engine, 'MechForge Built-in Builder');
+    assert.ok(fbData.project.artifact.content.includes('Add Task'));
   });
 
   it('forges outputs for all 12 creation modes', async () => {
